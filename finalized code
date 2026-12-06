@@ -1,0 +1,721 @@
+/* readInv.c
+ *
+ * Author: Mohsen Abbasi
+ * ID: 3154923
+ * Lab instructor: Hanan Saleh
+ * Lecture instructor: Hanan Saleh
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <getopt.h>
+
+#include "sharedInv.h"
+#include "readInv.h"
+#include "packInv.h"
+
+// struct stores totals for each SKU
+typedef struct{
+    char *sku;
+    long netStock;
+    long move;
+}Item;
+
+/*
+  Purpose: Compare two records alphabetically by SKU.
+ 
+  Parameters:
+      a - Pointer to the first Record.
+      b - Pointer to the second Record.
+ 
+  Return: A negative value if a comes first, zero if the SKUs match, or a positive value if b comes first.
+
+  Pre: Both pointers refer to valid Records with null-terminated SKUs.
+ 
+  Post: The records are compared without changing either record.
+ */
+int compareSKU(const void *a, const void *b){
+
+    const Record *r1 = a;
+    const Record *r2 = b;
+
+    return strcmp(r1->sku, r2->sku);
+}
+
+/*
+  Purpose: Free each record's SKU and note, then free the array.
+ 
+  Parameters:
+      records - Pointer to the dynamically allocated Record array.
+      used - Number of records stored in the array.
+ 
+  Return: None (void).
+
+  Pre: The array, SKUs and notes have been allocated and have not already been freed.
+ 
+  Post: The memory allocated for each SKU, note and the Record array is freed.
+ */
+void freeRecords(Record *records, int used){
+
+    for (int i = 0; i < used; i++){
+        free(records[i].sku);
+        free(records[i].note);
+    }
+
+    free(records);
+}
+
+
+/*
+  Purpose: Compare items by movement from highest to lowest. If movement is equal, compare their SKUs alphabetically.
+ 
+  Parameters:
+      a - Pointer to the first Item.
+      b - Pointer to the second Item.
+ 
+  Return: A negative value if a comes first, zero if both match, or a positive value if b comes first.
+
+  Pre: Both pointers refer to valid Items with initialized movement values and null-terminated SKUs.
+ 
+  Post: The items are compared without changing either item.
+ */
+int compareMovement(const void *a, const void *b){
+
+    const Item *r1 = a;
+    const Item *r2 = b;
+
+    if (r1->move > r2->move){
+        return -1;
+    }
+
+    if (r1->move < r2->move){
+        return 1;
+    }
+
+    return strcmp(r1->sku, r2->sku);
+}
+
+/*
+  Purpose: Calculate inventory totals and write the report.
+ 
+    Parameters:
+       records - Pointer to the Record array.
+       used - Number of records stored in the array.
+       output - Name of the output report file.
+       eventFilter - Event type to include, or -1 for all events.
+       topLimit - Maximum number of top items, or -1 for all items.
+  
+   Return: None (void).
+
+   Pre: The array contains valid records, the output filename is provided, and the filter and limit are valid.
+ 
+  Post: The inventory report is written to the output file, the records are sorted by SKU, the output file is closed and the Item array is freed.
+        The Record array remains allocated on success. On error, memory is freed and the program exits.
+ */
+void produceReport(Record *records, int used, char *output, int eventFilter, long topLimit){
+
+    long totalEvents = 0;
+    long alerts = 0;
+    long flaggedEvents = 0;
+
+     // Number of unique SKUs
+    int itemUsed = 0;
+
+    // Allocate memory for the Item array
+    Item *items = malloc((used + 1) * sizeof(Item));
+
+    if (items == NULL){
+        printf("Memory allocation failed\n");
+        freeRecords(records, used);
+        exit(EXIT_FAILURE);
+    }
+
+    // Sort records alphabetically by SKU
+    qsort(records, used, sizeof(Record), compareSKU);
+
+    // Traverse all records
+    for (int i = 0; i < used; i++){
+
+        int eventType = records[i].event & 3;
+
+        int flagged = (records[i].event >> 2) & 1;
+
+        int collapsed = (records[i].event >> 3) & 1;
+
+        int repeat = 1;
+
+        // Skip records that do not match the filter
+        if (eventFilter != -1 && eventType != eventFilter){
+            continue;
+        }
+
+        // Get number of events in collapsed record
+        if (collapsed == 1){
+            repeat = (unsigned char)records[i].note[0];
+        }
+
+        // Calculate total events
+        totalEvents += repeat;
+
+        // Calculate total alerts
+        if (eventType == ALERT){
+            alerts += repeat;
+        }
+
+        // Calculate total flagged events
+        if (flagged == 1){
+            flaggedEvents += repeat;
+        }
+         // Check if a new SKU has been found
+        if (itemUsed == 0 ||
+            strcmp(items[itemUsed - 1].sku,
+                   records[i].sku) != 0){
+
+            items[itemUsed].sku = records[i].sku;
+            items[itemUsed].netStock = 0;
+            items[itemUsed].move = 0;
+
+            itemUsed++;
+        }
+        // Calculate quantity including collapsed records
+        long quantity = (signed char)records[i].quantity
+                        * (long)repeat;
+        // Calculate net stock
+        if (eventType == IN || eventType == ADJ){
+
+            items[itemUsed - 1].netStock += quantity;
+        }
+
+        else if (eventType == OUT){
+
+            items[itemUsed - 1].netStock -= quantity;
+        }
+        // Calculate total movement
+        if (eventType != ALERT){
+
+            items[itemUsed - 1].move += quantity;
+        }
+    }
+    // Open output file
+    FILE *out = fopen(output, "w");
+
+    if (out == NULL){
+        printf("Unable to open output file\n");
+        free(items);
+        freeRecords(records, used);
+        exit(EXIT_FAILURE);
+    }
+    
+
+    fprintf(out, "Total events: %ld\n", totalEvents);
+    fprintf(out, "Alerts: %ld\n", alerts);
+    fprintf(out, "Flagged: %ld\n", flaggedEvents);
+
+     // Write net stock alphabetically
+    fprintf(out, "\nNet stock:\n");
+
+    for (int i = 0; i < itemUsed; i++){
+
+        fprintf(out, "%s %ld\n",
+                items[i].sku, items[i].netStock);
+    }
+
+    // Sort items by movement
+    qsort(items, itemUsed, sizeof(Item), compareMovement);
+
+    int limit = itemUsed;
+
+    // Apply the -t flag
+    if (topLimit >= 0 && topLimit < limit){
+        limit = (int)topLimit;
+    }
+
+    // Write top items
+    fprintf(out, "\nTop items:\n");
+
+    for (int i = 0; i < limit; i++){
+
+        fprintf(out, "%s %ld\n",
+                items[i].sku, items[i].move);
+    }
+
+    // Check for output errors
+    int failed = ferror(out);
+
+    if (fclose(out) != 0){
+        failed = 1;
+    }
+
+    // Free Item array
+    free(items);
+
+    if (failed){
+        printf("Error writing report\n");
+        freeRecords(records, used);
+        exit(EXIT_FAILURE);
+    }
+}
+
+/*
+ * Purpose: Read and validate the binary file, store the records in a dynamic array, and generate the inventory report.
+  
+    Parameters:
+       input - Name of the binary input file.
+       output - Name of the output report file.
+       eventFilter - Event type to include, or -1 for all events.
+       topLimit - Maximum number of top items, or -1 for all items.
+  
+    Return: None (void).
+
+    Pre: The input and output filenames are provided,
+       and the event filter and top limit are valid.
+ 
+    Post: On success, the binary file is read, the report
+        is generated, all files are closed and allocated
+        memory is freed. On error, the program releases
+        applicable resources and exits.
+ */
+void readFile(char *input, char *output,
+              int eventFilter, long topLimit){
+
+    // Open input file in binary reading mode
+    FILE *fp = fopen(input, "rb");
+
+    if (fp == NULL){
+        printf("File not found!\n");
+        exit(EXIT_FAILURE);
+    }
+
+    char Header[5];
+    unsigned char version;
+    unsigned short count;
+    unsigned char flag;
+
+    unsigned char countBytes[2];
+
+    // Read and validate header
+    if (fread(Header, sizeof(char), 4, fp) != 4 ||
+        fread(&version, sizeof(char), 1, fp) != 1 ||
+        fread(countBytes, sizeof(char), 2, fp) != 2 ||
+        fread(&flag, sizeof(char), 1, fp) != 1){
+
+        printf("Unable to read header\n");
+
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
+
+    Header[4] = '\0';
+
+    // Convert count from big endian
+    count = (countBytes[0] << 8) | countBytes[1];
+
+    // Validate binary header
+    if (strcmp(Header, INVP) != 0 ||
+        version != VERSION || flag != 0){
+
+        printf("Invalid binary header\n");
+
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
+
+    // Allocate initial array that can hold 5 records
+    int capacity = 5;
+    int used = 0;
+
+    Record *records = malloc(capacity * sizeof(Record));
+
+    if (records == NULL){
+
+        printf("Memory allocation failed\n");
+
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
+
+    // Loop through binary file for each record
+    for (int i = 0; i < count; i++){
+
+        Record temp;
+
+        unsigned char skuLen, noteLen;
+
+        // Read timestamp
+        unsigned char timeBytes[4];
+
+        if (fread(timeBytes, sizeof(char), 4, fp) != 4){
+
+            printf("Unable to read timestamp\n");
+
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Convert timestamp from big endian
+        temp.timestamp =
+            ((unsigned int)timeBytes[0] << 24) |
+            ((unsigned int)timeBytes[1] << 16) |
+            ((unsigned int)timeBytes[2] << 8) |
+             (unsigned int)timeBytes[3];
+
+        // Read event, quantity and SKU length
+        if (fread(&temp.event, sizeof(char), 1, fp) != 1 ||
+            fread(&temp.quantity, sizeof(char), 1, fp) != 1 ||
+            fread(&skuLen, sizeof(char), 1, fp) != 1){
+
+            printf("Unable to read record\n");
+
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Check that reserved bits are zero
+        if ((temp.event >> 4) != 0){
+
+            printf("Corrupt binary file\n");
+
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Check whether record is collapsed
+        int collapsed = (temp.event >> 3) & 1;
+
+        // Validate ALERT quantity
+        if ((temp.event & 3) == ALERT &&
+            temp.quantity != 0){
+
+            printf("Invalid ALERT quantity\n");
+
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Validate SKU length
+        if (skuLen == 0 || skuLen > MAX_SKU_LEN){
+
+            printf("Invalid SKU length\n");
+
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Allocate memory for SKU + null
+        temp.sku = malloc(skuLen + 1);
+
+        if (temp.sku == NULL){
+
+            printf("Memory allocation failed\n");
+
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Read SKU
+        if (fread(temp.sku, sizeof(char),
+                  skuLen, fp) != skuLen){
+
+            printf("Unable to read SKU\n");
+
+            free(temp.sku);
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        temp.sku[skuLen] = '\0';
+
+        // Validate SKU and read note length
+        if (strlen(temp.sku) != skuLen ||
+            fread(&noteLen, sizeof(char), 1, fp) != 1){
+
+            printf("Invalid SKU or note length\n");
+
+            free(temp.sku);
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Validate note length
+        if (noteLen == 0 ||
+            (collapsed == 0 && noteLen > MAX_NOTE_LEN)){
+
+            printf("Invalid note length\n");
+
+            free(temp.sku);
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Allocate memory for note + null
+        temp.note = malloc(noteLen + 1);
+
+        if (temp.note == NULL){
+
+            printf("Memory allocation failed\n");
+
+            free(temp.sku);
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // Read note
+        if (fread(temp.note, sizeof(char),
+                  noteLen, fp) != noteLen){
+
+            printf("Unable to read note\n");
+
+            free(temp.sku);
+            free(temp.note);
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        temp.note[noteLen] = '\0';
+
+        // Validate collapsed record
+        if (collapsed == 1){
+
+            if (noteLen < 2 ||
+                (unsigned char)temp.note[0] < 2 ||
+                strlen(temp.note + 1) !=
+                (size_t)(noteLen - 1)){
+
+                printf("Invalid collapsed record\n");
+
+                free(temp.sku);
+                free(temp.note);
+                freeRecords(records, used);
+                fclose(fp);
+
+                exit(EXIT_FAILURE);
+            }
+        }
+
+        // Validate ordinary note
+        else if (strlen(temp.note) != noteLen){
+
+            printf("Invalid note\n");
+
+            free(temp.sku);
+            free(temp.note);
+            freeRecords(records, used);
+            fclose(fp);
+
+            exit(EXIT_FAILURE);
+        }
+
+        // If array is full, double capacity
+        if (used == capacity){
+
+            capacity *= 2;
+
+            // Resize array while preserving records
+            Record *newRecords =
+                realloc(records, capacity * sizeof(Record));
+
+            if (newRecords == NULL){
+
+                printf("Memory allocation failed\n");
+
+                free(temp.sku);
+                free(temp.note);
+                freeRecords(records, used);
+                fclose(fp);
+
+                exit(EXIT_FAILURE);
+            }
+
+            // Records points to resized array
+            records = newRecords;
+        }
+
+        // Store record
+        records[used] = temp;
+        used++;
+    }
+
+    // Check for unexpected bytes after last record
+    if (fgetc(fp) != EOF || ferror(fp)){
+
+        printf("Invalid binary file\n");
+
+        freeRecords(records, used);
+        fclose(fp);
+
+        exit(EXIT_FAILURE);
+    }
+
+    // Close input file
+    fclose(fp);
+
+    // Produce inventory report
+    produceReport(records, used, output,
+                  eventFilter, topLimit);
+
+    // Free all allocated records
+    freeRecords(records, used);
+}
+
+
+/*
+   Purpose: Display the correct command-line usage to stderr.
+ 
+   Parameters: None.
+  
+   Return: None (void).
+
+   Pre: None.
+ 
+   Post: The usage message is printed to stderr.
+ */
+void usageR(){
+    fprintf(stderr, "Usage: ./main -i iArg -o oArg [-e eArg] [-t tArg] [-u]\n");
+}
+
+
+/*
+    Purpose: Process and validate command-line arguments and call readFile() to generate the report.
+ 
+    Parameters:
+       argc - Number of command-line arguments.
+       argv - Array containing the command-line arguments.
+  
+    Return: None (void).
+
+    Pre: argc and argv contain valid command-line argument data.
+ 
+    Post: The inventory report is generated if the arguments
+        are valid. If -u is provided, usage is displayed.
+        If an error occurs, the program exits with
+         EXIT_FAILURE.
+ */
+void readInventory(int argc, char *argv[]){
+
+    int opt;
+    int iflag=0, oflag=0, eflag=0, tflag=0;
+    char *iArg=NULL, *oArg=NULL, *eArg=NULL, *tArg=NULL;
+
+    int eventFilter = -1;
+    long topLimit = -1;
+    char invalidChar;
+
+    optind = 1;
+
+    while ((opt=getopt(argc, argv, "i:o:e:t:u"))!=-1){
+        switch (opt){
+            case 'i':
+                iflag=1;
+                iArg=optarg;
+                break;
+
+            case 'o':
+                oflag=1;
+                oArg=optarg;
+                break;
+
+            case 'e':
+                eflag=1;
+                eArg=optarg;
+                break;
+
+            case 't':
+                tflag=1;
+                tArg=optarg;
+                break;
+
+            case 'u':
+                usageR();
+                return;
+
+            default:
+                usageR();
+                exit(EXIT_FAILURE);
+        }
+    }
+
+    // Check required arguments
+    if ((iArg == NULL) || (oArg == NULL) ||
+        (optind != argc)){
+        usageR();
+        exit(EXIT_FAILURE);
+    }
+
+    // Validate input file extension
+    if (strlen(iArg) < 4 ||
+        strcmp(iArg + strlen(iArg) - 4, ".bin") != 0){
+        usageR();
+        exit(EXIT_FAILURE);
+    }
+
+    // Validate output file extension
+    if (strlen(oArg) < 4 ||
+        strcmp(oArg + strlen(oArg) - 4, ".log") != 0){
+        usageR();
+        exit(EXIT_FAILURE);
+    }
+
+    // Check event argument if -e was supplied
+    if (eflag == 1){
+
+        if (strcmp(eArg, "IN") == 0){
+            eventFilter = IN;
+        }
+
+        else if (strcmp(eArg, "OUT") == 0){
+            eventFilter = OUT;
+        }
+
+        else if (strcmp(eArg, "ADJ") == 0){
+            eventFilter = ADJ;
+        }
+
+        else if (strcmp(eArg, "ALERT") == 0){
+            eventFilter = ALERT;
+        }
+
+        else{
+            usageR();
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    // Check top limit if -t was supplied
+    if (tflag == 1){
+
+        if (sscanf(tArg, "%ld%c", &topLimit, &invalidChar) != 1 ||
+            topLimit < 0){
+            usageR();
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    // Read file and produce report
+    if ((iflag == 1) && (oflag == 1)){
+        readFile(iArg, oArg, eventFilter, topLimit);
+    }
+}
