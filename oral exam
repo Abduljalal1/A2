@@ -1,0 +1,128 @@
+        // Read timestamp
+        fread(&temp.timestamp, sizeof(unsigned int), 1, fp);
+
+        // Read event
+        fread(&temp.event, sizeof(char), 1, fp);
+
+        // Read quantity
+        fread(&temp.quantity, sizeof(char), 1, fp);
+
+        // Read SKU length
+        fread(&skuLen, sizeof(char), 1, fp);
+
+
+        // Allocate memory for SKU + null
+        temp.sku = malloc(skuLen + 1);
+
+        if (temp.sku == NULL) {
+            printf("Memory allocation failed\n");
+            fclose(fp);
+            return;
+        }
+
+        // Read SKU
+        fread(temp.sku, sizeof(char), skuLen, fp);
+        temp.sku[skuLen] = '\0';
+
+
+        // Read note length
+        fread(&noteLen, sizeof(char), 1, fp);
+
+        // Allocate memory for note
+        temp.note = malloc(noteLen + 1);
+
+        if (temp.note == NULL) {
+            printf("Memory allocation failed\n");
+            free(temp.sku);
+            fclose(fp);
+            return;
+        }
+
+        // Read note
+        fread(temp.note, sizeof(char), noteLen, fp);
+        temp.note[noteLen] = '\0';
+
+
+        // If array is full double capacity,
+        if (used == capacity) {
+
+            capacity *= 2;
+
+            Record *newRecords =
+                realloc(records, capacity * sizeof(Record));
+
+            if (newRecords == NULL) {
+                printf("Memory allocation failed\n");
+                free(temp.sku);
+                free(temp.note);
+                fclose(fp);
+                return;
+            }
+            
+            //point records resized array
+            records = newRecords;
+        }
+
+        // Store record
+        records[used] = temp;
+        used++;
+   }
+
+
+    // traverse array and print each record
+    for (int i = 0; i < used; i++) {
+
+        printf("Timestamp: %u\n", records[i].timestamp);
+        printf("Event: %d\n", records[i].event);
+        printf("Quantity: %d\n", records[i].quantity);
+        printf("SKU: %s\n", records[i].sku);
+        printf("Note: %s\n", records[i].note);
+    }
+
+
+    // Free allocated memory
+   // freeRecords(records, used);
+
+    // Close file
+    fclose(fp);
+}
+
+
+// display command line
+void usageR(){
+        fprintf(stderr, "Usage: ./main [-i iArg] [-o oArg]\n");
+        }
+
+
+
+void readInventory(int argc, char *argv[]){
+
+   int opt;
+        int iflag=0, oflag;
+        char *iArg=NULL, *oArg;
+
+         while ((opt=getopt(argc, argv, "i:o:"))!=-1){
+                switch (opt){
+                        case 'i':
+                                iflag=1;
+                                iArg=optarg;
+                                break;
+                         case 'o':
+                                oflag=1;
+                                oArg=optarg;
+                                break; 
+                        default:
+                                usageR();
+                                exit(EXIT_FAILURE);
+                                }
+        }
+
+
+        if ((iArg == NULL) || (oArg == NULL)){
+                usageR();
+                 exit(EXIT_FAILURE);
+        }
+
+        if ((iflag == 1) && (oflag == 1)){
+                        readFile(iArg);
+        }
