@@ -18,117 +18,63 @@ struct Node *first;
 unsigned short count = 0;
 unsigned int col = 0;
 
-// collapsing
-// sorting
-// big-endian order
-// -s, -c flags
-
-// sprintf();
-Record *arrCollapsed(Record *arr){
+Record *arrCollapsed(Record *arr, struct Node *first){
 		Record *arrC = (Record*) malloc((count) * sizeof(Record)); 
 		int i = 1, j =0;
 		int collapse = 1;
-		//arr[0];
-		while (i < count){
+		struct Node *prev = first, *temp = first->next;
+		unsigned int earliestTime = arr[0].timestamp;
+//		printf("<%d>\n", arr[0].date);
+		while ((i < count) && (temp!= NULL)){
 
-//			if (strcmp(arr[i].event, "OUT") == 0){
-			if ((arr[i-1].event == arr[i].event) && (arr[i-1].quantity == arr[i].quantity)
+			if ((prev->date == temp->date ) && (arr[i-1].event == arr[i].event) && (arr[i-1].quantity == arr[i].quantity)
 				 && ((strcmp(arr[i-1].sku, arr[i].sku)) == 0)
 				 && ((strcmp(arr[i-1].note, arr[i].note)) == 0) && (collapse < 256)){
-//				printf("<?>\n");
+				if (arr[i].timestamp < earliestTime)
+					earliestTime = arr[i].timestamp;
+				printf("%u\n", arr[i].timestamp);
 				collapse ++;
 				i ++;
-//				j++;
-//				arr[j] = arr[i];
-//				arrC[i].event = arr[i].event;
-//				arrC[i].event = arrC[i].event | 8;
-//				arrC[i].quantity = arr[i].quantity;
-//				arrC[i].sku = malloc(strlen(arr[i].sku) + 1);
-
-//				strcpy(arrC[i].sku, arr[i].sku);
-//				arrC[i].note = malloc(strlen(arr[i].note));
-//				char *new_note = (char*) malloc(sizeof(char) * (strlen(arr[i].note) +2));
-//                                sprintf(new_note,"%d%s",collapse, arr[i].note);
-//				arrC[i].note = malloc(strlen(new_note) + 1);
-//                                strcpy(arrC[i].note, new_note);
-
-
-				//strcpy(arrC[i].note, arr[i].note);
-				//char *new_note = (char*) malloc(sizeof(char) * (strlen(arr[i].note) +2));
-                                //sprintf(new_note,"%d%s",collapse, arr[i].note);
-                                //strcpy(arrC[i].note, new_note);
-
-//				collapse ++;
-//				printf("<%d><%d><%s><%s>  %d    %d\n", arrC[i].event, arrC[i].quantity, arrC[i].sku, arrC[i].note, collapse, j);
-				//arrC[i].event = arr[i].event;
-//				//printf("%d\n", arrC[i].event);
-//				j++;
-//				collapse ++;
-//				j ++;
-				}
+				prev = temp;
+				temp = temp->next;
+					}
 			else{
-
-				printf("%d\n\n", i);
-				arrC[j].timestamp = arr[i - 1].timestamp;
-				arrC[j].event = arr[i].event;
-				//arrC[j].event = arr[i].event|8;
-				arrC[j].quantity = arr[i].quantity;
-				arrC[j].sku = malloc(strlen(arr[i].sku) + 1);
-				strcpy(arrC[j].sku, arr[i].sku);
+//				arrC[j].timestamp = arr[i - 1].timestamp;
+				arrC[j].timestamp = earliestTime;
+				arrC[j].event = arr[i-1].event;
+				arrC[j].quantity = arr[i-1].quantity;
+				arrC[j].sku = malloc(strlen(arr[i-1].sku) + 1);
+				strcpy(arrC[j].sku, arr[i-1].sku);
 				if (collapse > 1){
 				arrC[j].event = arrC[j].event | 8;
-				char *new_note = (char*) malloc(sizeof(char) * (strlen(arr[i].note) +2 ));
-				sprintf(new_note,"%d%s",collapse, arr[i].note);
+				char *new_note = (char*) malloc(sizeof(char) * (strlen(arr[i-1].note) +2 ));
+				sprintf(new_note,"%d%s",collapse, arr[i-1].note);
 				arrC[j].note = malloc(strlen(new_note) + 1);
 				strcpy(arrC[j].note, new_note);
 				}
 				else{
 
-				arrC[j].note = malloc(strlen(arr[i].note) + 1);
-                                strcpy(arrC[j].note, arr[i].note);
+				arrC[j].note = malloc(strlen(arr[i-1].note) + 1);
+                                strcpy(arrC[j].note, arr[i-1].note);
 				}
-//				printf("%s\n", arrC[j].note);
-				printf("<%d><%d><%s><%s>  %d    %d\n", arrC[j].event, arrC[j].quantity, arrC[j].sku, arrC[j].note, collapse, j);
+				printf("<%u> <%d><%d><%s><%s>  %d    %d\n",arrC[j].timestamp, arrC[j].event, arrC[j].quantity, arrC[j].sku, arrC[j].note, collapse, j);
 				collapse = 1;
+				earliestTime = arr[i].timestamp;
 				i++;
 				j++;
-
-//				arr[j] = arr[i];
-			//	j = i + 1;
-			//	if (j == count)
-			//		break;
+				prev = temp;
+				temp = temp->next;
 			}
-//		arr->count = collapse;
-//		printf("Num: %d\n", collapse);
-//		i++;
 		col = j;
 		}
-		
-//	printf("%s\n", arrC[i].note);
-	printf("Num: %d\n", collapse);
 	return arrC;
 }
 
-//void cNote(char count, char n1[], char n2[]){
-		//n2 = malloc(strlen(n1) + 1);
-//		int i = 0;
-		//strcpy(&n2[i],&count);
-//		n2[0] = count;
-//		while (strcmp(n1, '\0') != 0){
-//		while (n1[i] != '\0'){
-//			n2[i+1] = n1[i];
-//			i ++;
-//		}
-//		n2[i+1] = '\0';
-//		printf("%s\n", n2);
-//}
-
 
 void writeCollapse(char *output, Record *arr, int c){
-//	char n1;
-         int len;
-         unsigned char v = 1;
-         unsigned char flag = 0;
+        int len;
+        unsigned char v = 1;
+        unsigned char flag = 0;
         FILE *fp;
         fp = fopen(output, "wb");
         if (!fp){
@@ -142,12 +88,8 @@ void writeCollapse(char *output, Record *arr, int c){
          fwrite(&count, sizeof(unsigned short), 1, fp);
          fwrite(&flag, sizeof(char), 1, fp);
 
-
-	//cNote(arr->count, arr->note, &n1); 
-//	printf("%c", (char)(arr->count));
         for (int i = 0; i < col; i++){
                 fwrite(&arr[i].timestamp, sizeof(unsigned int), 1, fp);
-//		arr[i].event = arr[i].event | 8;
                 fwrite(&arr[i].event,sizeof(char),1, fp);
                 fwrite(&arr[i].quantity, sizeof(unsigned char), 1, fp);
                 unsigned char lenS = strlen(arr[i].sku);
@@ -156,7 +98,6 @@ void writeCollapse(char *output, Record *arr, int c){
                 unsigned char lenN = strlen(arr[i].note);
                 fwrite(&lenN, sizeof(unsigned char), 1, fp);
                 fwrite(arr[i].note, sizeof(char), lenN, fp);
-//        	cNote('5', arr[i].note, &n1); 
 	}
         fclose(fp);
 }
@@ -195,11 +136,6 @@ void printArray(Record *arr, int count){
 	}
 
 }
-
-//void sortTime(Record *arr, int count){
-//	qsort(arr, packRecord.count, sizeof(Record), sort);
-//	printArray(arr, packRecord.count);
-//}
 
 void writeSort(char *output,Record *arr){
 //	Record r;
@@ -245,11 +181,12 @@ void writeSort(char *output,Record *arr){
 	fclose(fp);
 }
 
-struct Node *addToBack(struct Node *first, Record n){
+struct Node *addToBack(struct Node *first, Record n, unsigned int d){
         struct Node *newNode, *temp, *prev;
         newNode = (struct Node*) malloc(sizeof(struct Node));
 
         newNode->packR = n;
+	newNode->date = d;
         newNode->next = NULL;
 
          if (first == NULL){
@@ -271,6 +208,7 @@ void printLL(struct Node *first){
         temp = first;
 
         while (temp != NULL){
+		printf("Date: <%u>\n", temp->date);
                 printf("Timestamp: %u\n", temp->packR.timestamp);
 		printf("Event: %u\n", temp->packR.event);
 		printf("SKU Len: %ld\n", strlen(temp->packR.sku));
@@ -288,7 +226,14 @@ void writeRecord(struct Node *first, FILE *record){
         temp = first;
 
         while (temp != NULL){
-		fwrite(&temp->packR.timestamp, sizeof(unsigned int), 1, record);
+		unsigned int time = temp->packR.timestamp;
+		time = (time <<24) | (time >> 24) | (time & 0x00FFFF00);
+		unsigned int byte2 = (time & 0x0000FF00);
+		unsigned int byte3 = (time & 0x00FF0000);
+		time = (byte2 << 8) | (time & 0xFF0000FF);
+		time = (byte3 >> 8) | (time & 0xFFFF00FF);
+
+		fwrite(&time, sizeof(unsigned int), 1, record);
 		fwrite(&temp->packR.event, sizeof(char), 1, record);
 		fwrite(&temp->packR.quantity, sizeof(unsigned char), 1, record);
 		unsigned char lenSKU = strlen(temp->packR.sku);
@@ -497,7 +442,15 @@ int unixTime(char *datetime){
   y = y + 2000;
   return getUnixTime(y,M,d,h,m,s);
 }
-// return linked list
+
+int unixDate(char *datetime){
+ int d,M,y,h,m,s;
+  sscanf(datetime, "%2d/%2d/%2d %2d:%2d:%2d", &d,&M,&y,&h,&m,&s);
+  y = y + 2000;
+  return getUnixTime(y,M,d,0,0,0);
+}
+
+
 void packFile(char *input, char *output){
  FILE *fp = fopen(input, "r");
  if (!fp){
@@ -508,13 +461,14 @@ void packFile(char *input, char *output){
  int q;//count = 0, q;
 // struct Node *first = NULL;
  Record packRecord;
+ unsigned int date;
  char line[400];
  char clean[400];
  char *datetime, *event, *item, *quantity, *note;
 
  // Header
  fgets(line, sizeof(line), fp);
- removeN(line, clean); 
+ removeN(line, clean);
 
  if (strcmp(clean, "<datetime>|<event>|<item>|<quantity>|<note>") != 0){
 		printf("No Header! Malformed Header! BYE!\n");
@@ -542,6 +496,7 @@ void packFile(char *input, char *output){
 	if ((note == NULL) || (checkNote(note)) == 1)
                 continue;
 
+	date = unixDate(datetime);
 	packRecord.timestamp = unixTime(datetime);
 	packRecord.event = checkEventBits(event);
 
@@ -555,10 +510,11 @@ void packFile(char *input, char *output){
 	strcpy(packRecord.note, note);
 
 	count++;
-	first = addToBack(first, packRecord);
+	first = addToBack(first, packRecord, date);
 }
 
- packRecord.count = count; //<< 8 | count >> 8;
+// packRecord.count = (count<< 8) | (count >> 8);
+ unsigned short recordCount = (count<< 8) | (count >> 8);
 // Record *arr = arrayTime(first);
 // arrCollapsed(arr);
 //qsort(arr, packRecord.count, sizeof(Record), sort);
@@ -582,7 +538,8 @@ void packFile(char *input, char *output){
  len = strlen(INVP);
  fwrite(INVP ,sizeof(char), len, f);
  fwrite(&v, sizeof(char), 1, f);
- fwrite(&packRecord.count, sizeof(unsigned short), 1, f);
+
+ fwrite(&recordCount, sizeof(unsigned short), 1, f);
  fwrite(&flag, sizeof(char), 1, f);
  writeRecord(first, f);
  fclose(f);
@@ -599,9 +556,9 @@ void packInventory(int argc, char *argv[]){
 //	Record r;
 	int opt;
         int iflag=0, oflag = 0, sflag = 0, cflag = 0;
-        char *iArg=NULL, *oArg;
+        char *iArg=NULL, *oArg = NULL;
 
-         while ((opt=getopt(argc, argv, "i:sco:"))!=-1){
+         while ((opt=getopt(argc, argv, "i:o:sc"))!=-1){
                 switch (opt){
                         case 'i':
                                 iflag=1;
@@ -622,7 +579,8 @@ void packInventory(int argc, char *argv[]){
                                 exit(EXIT_FAILURE);
                                 }
         }
-
+// case 'u'
+// usage()
 
         if ((iArg == NULL) || (oArg == NULL)){
                 usage();
@@ -653,7 +611,7 @@ void packInventory(int argc, char *argv[]){
                 printf("includes cflag\n");
 		packFile(iArg, oArg);
 		Record *arr = arrayTime(first);
-		Record *arrC = arrCollapsed(arr);
+		Record *arrC = arrCollapsed(arr, first);
 		printArray(arrC, col);
 		writeCollapse(oArg, arrC, count);
         }
@@ -661,13 +619,14 @@ void packInventory(int argc, char *argv[]){
                 printf("includes cflag and sflag\n");
 		 packFile(iArg, oArg);
                 Record *arr = arrayTime(first);
-		qsort(arr, count, sizeof(Record), sort);
-                Record *arrC = arrCollapsed(arr);
-//                qsort(arrC, col, sizeof(Record), sort);
-                printArray(arrC, col);
+//		qsort(arr, count, sizeof(Record), sort);
+                Record *arrC = arrCollapsed(arr, first);
+                qsort(arrC, col, sizeof(Record), sort);
+//                printArray(arrC, col);
                 writeCollapse(oArg, arrC, count);
         }
 
 //	else
 
 }
+
