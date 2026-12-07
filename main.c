@@ -1,48 +1,53 @@
 /* main.c
- * 
- * Author: <TODO: your name here>
- * Lab instructor: <TODO: Your lab instructor's name here>
- * Lecture instructor: <TODO: Your lecture instructor's name here>
+ *
+ * Author: Abduljalal Akhtar, Moshen Abbasi
+ * ID: 3174231, 3154923
+ * Lab instructor: Hanan S.
+ * Lecture instructor: Hanan S.
  */
 
 #include <stdio.h>
 #include <string.h>
 #include "sharedInv.h"
 #include "packInv.h"
-
 int main(int argc, char *argv[]){
+	int i = 0;
+	int j = 0;
+	int a = 0;
+	char ext[4];
+
+	while (i < argc){
+
+		if(strcmp(argv[i], "-i") == 0){
+			while (argv[i + 1][j] != '.'){
+				j++;
+			}
+			j ++;
+			while (argv[i + 1][j] != '\0'){
+				ext[a] = argv[i + 1][j];
+				a++;
+				j++;
+			}
+
+			ext [a] = '\0';
+			}
+	i ++;
+	}
 
 
-int main(int argc, char *argv[]){
-        int i = 0;
-        int j = 0;
-        char ext[3];
-        while (argv[2][i] != '.'){
-                //printf("%c\n", argv[2][i]);
-                i ++;
-                }
-                i++;
-                while (argv[2][i] != '\0'){
-                //      printf("%c", argv[2][i]);
-                        ext[j] = argv[2][i];
-                        i ++;
-                        j ++;
+//	packInventory(argc, argv);
+	if (strcmp(ext, "log") == 0){
+		packInventory(argc, argv);
+	}
+
+	else if (strcmp(ext, "bin") == 0){
+                readInventory(argc, argv);
         }
-        ext [j] = '\0';
-//      printf("%s\n", ext);
 
-        //printf("Main: %s\n", argv[2]);
-        if (strcmp(ext, "log") == 0){
-//              printf("<SUCCESS>");
-                packInventory(argc, argv);
-        }
+	else{
+		usage();
+		return 1;
+	}
 
-//         if (strcmp(ext, "bin") == 0){
-//              printf("<SUCCESS>");
-//                readInventory(argc, argv);
-//        }
-
-        return 0;
-}
-
+	return 0;
 }
